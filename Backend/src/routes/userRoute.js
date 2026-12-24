@@ -1,20 +1,29 @@
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const authRouter = express.Router();
 const { signupUser, loginUser, getProfile, logoutUser, adminRegister, changePassword, forgotPassword, resetPassword, getAllUsers, deleteProfile ,updateProfile} = require("../controllers/userController");
 const userMiddleware = require("../middleware/userMiddleware")
 const adminMiddleware = require("../middleware/adminMiddleware")
 
-authRouter.post("/signup", signupUser);
-authRouter.post("/login", loginUser);
+const limit = (max) => rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many attempts. Please try again in 15 minutes." },
+});
+
+authRouter.post("/signup", limit(20), signupUser);
+authRouter.post("/login", limit(10), loginUser);
 authRouter.get("/getProfile", userMiddleware, getProfile)
 authRouter.post("/logout", userMiddleware, logoutUser)
 authRouter.post('/admin/signup', adminMiddleware, adminRegister)
 // change password
 authRouter.post('/change-password', userMiddleware, changePassword);
 // forgot password
-authRouter.post('/forgot-password', forgotPassword);
+authRouter.post('/forgot-password', limit(5), forgotPassword);
 // reset password
-authRouter.post('/reset-password/:token', resetPassword);  // kebab-case
+authRouter.post('/reset-password/:token', limit(10), resetPassword);  // kebab-case
 authRouter.get('/admin/users', adminMiddleware, getAllUsers);
 // delete profile
 authRouter.delete('/deleteProfile', userMiddleware, deleteProfile)

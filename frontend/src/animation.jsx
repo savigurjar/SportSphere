@@ -299,7 +299,7 @@ const AnimatedBackground = () => {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(10,15,43,0.9)_100%)]" />
 
       {/* CSS Animations */}
-      <style jsx>{`
+      <style>{`
         @keyframes wave {
           0% { background-position: 0 0; }
           100% { background-position: 200px 200px; }

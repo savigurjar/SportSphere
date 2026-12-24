@@ -39,10 +39,8 @@ export const loginUser = createAsyncThunk(
   async (credentials, { rejectWithValue }) => {
     try {
       const response = await axiosClient.post("/user/login", credentials);
-      console.log("Login response:", response.data);
       return response.data.user;
     } catch (error) {
-      console.error("Login error:", error.response?.data || error.message);
       return rejectWithValue(
         error.response?.data?.message || error.message || "Login failed"
       );
@@ -175,7 +173,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.user = null;
         state.isAuthenticated = false;
-        state.error = action.payload?.message || 'Login failed';
+        state.error = action.payload || 'Login failed';
       })
 
       /* -------- FORGOT PASSWORD -------- */

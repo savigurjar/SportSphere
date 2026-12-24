@@ -5,6 +5,25 @@ const bcrypt = require("bcrypt");
 const validUser = require("../utils/validateUser");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
+const validator = require("validator");
+
+const isText = (v) => typeof v === "string" && v.length > 0;
+
+const signToken = (u) => jwt.sign(
+    { _id: u._id, role: u.role, emailId: u.emailId },
+    process.env.JWT_KEY,
+    { expiresIn: "1d" }
+);
+
+const publicUser = (u) => ({ firstName: u.firstName, emailId: u.emailId, _id: u._id, role: u.role });
+
+// only these fields may be set when an account is created
+const pick = (body, keys) => Object.fromEntries(keys.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+
+const assertStrong = (password) => {
+    if (!isText(password) || !validator.isStrongPassword(password))
+        throw new Error("Password must be at least 8 characters and include uppercase, lowercase, number and symbol");
+};
 
 
 const isProd = process.env.NODE_ENV === "production";
@@ -19,77 +38,45 @@ const cookieOptions = {
 
 const signupUser = async (req, res) => {
     try {
-
         await validUser(req.body);
 
-        req.body.password = await bcrypt.hash(req.body.password, 10);
-        req.body.role = "user";
+        const data = pick(req.body, ["firstName", "lastName", "emailId"]);
+        data.password = await bcrypt.hash(req.body.password, 10);
+        data.role = "user";
 
-        const people = await User.create(req.body);
-        const reply = {
-            firstName: people.firstName,
-            emailId: people.emailId,
-            _id: people._id
-        }
-
-        const token = jwt.sign(
-            { _id: people._id, role: people.role, emailId: people.emailId },
-            process.env.JWT_KEY,
-            { expiresIn: "1d" }
-        );
-
-        res.cookie("token", token, cookieOptions);
-        res.status(201).json({
-            user: reply,
-            message: "User created successfully"
-        });
-
-
-    }
-    catch (err) {
-        res.status(500).json({ message: err.message })
+        const people = await User.create(data);
+        res.cookie("token", signToken(people), cookieOptions);
+        res.status(201).json({ user: publicUser(people), message: "User created successfully" });
+    } catch (err) {
+        const duplicate = err.code === 11000;
+        res.status(duplicate ? 409 : 400).json({ message: duplicate ? "Email is already registered" : err.message });
     }
 }
 
 const loginUser = async (req, res) => {
     try {
-        const { emailId, password } = req.body;
+        const { emailId, password } = req.body || {};
+        if (!isText(emailId) || !isText(password)) throw new Error("Invalid Credentials");
 
         const people = await User.findOne({ emailId });
         if (!people) throw new Error("Invalid Credentials");
 
-        const Isallowed = await bcrypt.compare(password, people.password);
-        if (!Isallowed) throw new Error("Invalid Credentials")
+        const isAllowed = await bcrypt.compare(password, people.password);
+        if (!isAllowed) throw new Error("Invalid Credentials");
 
-        const reply = {
-            firstName: people.firstName,
-            emailId: people.emailId,
-            _id: people._id
-        }
-
-        const token = jwt.sign({ _id: people._id, role: people.role, emailId: people.emailId }, process.env.JWT_KEY, { expiresIn: "1d" })
-
-        res.cookie("token", token, cookieOptions);
-
-        res.status(200).json({
-            user: reply,
-            message: "User Login Successfully"
-        })
+        res.cookie("token", signToken(people), cookieOptions);
+        res.status(200).json({ user: publicUser(people), message: "User Login Successfully" });
     } catch (err) {
-        res.status(401).json({
-            success: false,
-            message: err.message || "Login failed",
-        });
+        res.status(401).json({ success: false, message: err.message || "Login failed" });
     }
 }
 
 const getProfile = async (req, res) => {
-    try {
-        res.status(200).json({ user: req.result });
-
-    } catch (err) {
-        res.status(400).send("Error " + err)
-    }
+    const user = req.result.toObject();
+    delete user.password;
+    delete user.resetPasswordToken;
+    delete user.resetPasswordExpire;
+    res.status(200).json({ user });
 }
 
 const logoutUser = async (req, res) => {
@@ -117,34 +104,38 @@ const logoutUser = async (req, res) => {
 
 const changePassword = async (req, res) => {
   try {
-    const { oldPassword, newPassword } = req.body;
+    const { oldPassword, newPassword } = req.body || {};
+    const people = req.result;
 
-    const people = await User.findById(req.result._id);
-    if (!people) throw new Error("user not found");
-
-    const isAllowed = await bcrypt.compare(oldPassword, people.password);
-    if (!isAllowed) throw new Error("Old password is incorrect");
+    if (!isText(oldPassword) || !(await bcrypt.compare(oldPassword, people.password)))
+      throw new Error("Old password is incorrect");
+    assertStrong(newPassword);
 
     people.password = await bcrypt.hash(newPassword, 10);
+    people.passwordChangedAt = new Date();
     await people.save();
 
-    res.status(200).send("Password changed successfully");
+    // other sessions are now invalid; keep this one signed in
+    res.cookie("token", signToken(people), cookieOptions);
+    res.status(200).json({ message: "Password changed successfully" });
   } catch (err) {
-    res.status(400).send("Error " + err)
+    res.status(400).json({ message: err.message });
   }
 };
+
+const RESET_SENT = "If that email is registered, a reset link has been sent";
 
 const forgotPassword = async (req, res) => {
   try {
     const emailId = req.body?.emailId;  // optional chaining
-    if (!emailId) {
-      return res.status(400).json({ message: "Email is required" });
+    if (!isText(emailId) || !validator.isEmail(emailId)) {
+      return res.status(400).json({ message: "A valid email is required" });
     }
 
     const user = await User.findOne({ emailId });
 
     if (!user) {
-      return res.status(200).json({ message: "If email exists, reset link sent" });
+      return res.status(200).json({ message: RESET_SENT });
     }
 
     const resetToken = crypto.randomBytes(32).toString("hex");
@@ -169,7 +160,7 @@ const forgotPassword = async (req, res) => {
 
     const mailOptions = {
       from: `"HSA" <${process.env.EMAIL_USER}>`,
-      to: emailId,
+      to: user.emailId,
       subject: "Password Reset Request",
       html: `
         <p>You requested a password reset</p>
@@ -181,88 +172,36 @@ const forgotPassword = async (req, res) => {
 
     await transporter.sendMail(mailOptions);
 
-    res.status(200).json({ message: "Reset link sent to your email" });
+    res.status(200).json({ message: RESET_SENT });
 
   } catch (err) {
     console.error("Forgot Password Error:", err);
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: "Could not send the reset email. Please try again later." });
   }
 };
 
 const resetPassword = async (req, res) => {
   try {
-    console.log("INCOMING TOKEN:", req.params.token);
-
-    const resetToken = crypto
-      .createHash("sha256")
-      .update(req.params.token)
-      .digest("hex");
-
-    console.log("HASHED INCOMING TOKEN:", resetToken);
+    const resetToken = crypto.createHash("sha256").update(req.params.token).digest("hex");
 
     const people = await User.findOne({
       resetPasswordToken: resetToken,
       resetPasswordExpire: { $gt: new Date() }
     });
-
     if (!people) throw new Error("Invalid or expired token");
+    assertStrong(req.body?.password);
 
     people.password = await bcrypt.hash(req.body.password, 10);
+    people.passwordChangedAt = new Date();
     people.resetPasswordToken = undefined;
     people.resetPasswordExpire = undefined;
-
     await people.save();
 
-    res.status(200).send("Password reset successfully");
+    res.status(200).json({ message: "Password reset successfully" });
   } catch (err) {
-    res.status(400).send("Error " + err.message);
+    res.status(400).json({ message: err.message });
   }
 };
-
-// const updateProfile = async (req, res) => {
-//   try {
-//     const userId = req.result._id;
-
-//     const allowedFields = ["firstName", "lastName", "age", "socialProfiles"];
-//     const updates = {};
-
-//     for (const field of allowedFields) {
-//       if (req.body[field] !== undefined) {
-//         updates[field] = req.body[field];
-//       }
-//     }
-
-//     if (updates.socialProfiles) {
-//       const allowedSocials = ["linkedin", "x", "leetcode", "github"];
-//       const filtered = {};
-
-//       for (const key of allowedSocials) {
-//         if (updates.socialProfiles[key] !== undefined) {
-//           filtered[key] = updates.socialProfiles[key];
-//         }
-//       }
-//       updates.socialProfiles = filtered;
-//     }
-
-//     const user = await User.findByIdAndUpdate(
-//       userId,
-//       { $set: updates },
-//       {
-//         new: true,
-//         runValidators: true,
-//         select: "-password -resetPasswordToken -resetPasswordExpire",
-//       }
-//     );
-
-//     res.status(200).json({
-//       success: true,
-//       user,
-//       message: "Profile updated successfully",
-//     });
-//   } catch (err) {
-//     res.status(400).json({ success: false, message: err.message });
-//   }
-// };
 
 const getAllUsers = async (req, res) => {
   try {
@@ -292,18 +231,14 @@ const getAllUsers = async (req, res) => {
 const adminRegister = async (req, res) => {
   try {
     await validUser(req.body);
-    req.body.password = await bcrypt.hash(req.body.password, 10);
+    const data = pick(req.body, ["firstName", "lastName", "emailId", "role"]);
+    data.password = await bcrypt.hash(req.body.password, 10);
+    await User.create(data);
 
-
-    const people = await User.create(req.body);
-
-    const token = jwt.sign({ _id: people._id, role: people.role, emailId: people.emailId }, process.env.JWT_KEY, { expiresIn: "1d" })
-
-   res.cookie("token", token, cookieOptions);
-
-    res.status(201).send("Admin created successfully")
+    // no cookie here: the admin stays signed in as themselves
+    res.status(201).json({ message: "Account created successfully" });
   } catch (err) {
-    res.status(401).send("Error " + err)
+    res.status(400).json({ message: err.message });
   }
 };
 
@@ -334,22 +269,16 @@ const updateProfile = async (req, res) => {
       "profileImage"
     ];
 
-    const updates = {};
 
-    // Build update object only with fields present in request body
+    const updates = {};
     for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        // If field is address, ensure it's an object (could be sent as JSON string)
-        if (field === "address" && typeof req.body.address === "string") {
-          try {
-            updates.address = JSON.parse(req.body.address);
-          } catch {
-            updates.address = req.body.address;
-          }
-        } else {
-          updates[field] = req.body[field];
-        }
-      }
+      let value = req.body?.[field];
+      if (value === undefined) continue;
+      // empty optional fields are cleared instead of failing validation
+      if (value === "" && field !== "firstName") value = null;
+      if (field === "profileImage" && value !== null && !/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/.test(value))
+        throw new Error("Invalid profile image");
+      updates[field] = value;
     }
 
     // Update user and return new document (excluding password & reset tokens)

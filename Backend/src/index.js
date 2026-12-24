@@ -1,20 +1,20 @@
+require("dotenv").config();
 const express = require("express");
 const app = express();
 const cookieParser = require("cookie-parser");
-require("dotenv").config();
 const main = require("./config/db")
 const redisClient = require("./config/redis");
 const authRouter = require("./routes/userRoute")
 const cors = require("cors");
 
-// app.use(cors({
-//   origin: "http://localhost:5173",
-//   credentials: true,
-// }));
+// behind Render's proxy: needed so rate limits see the real client IP
+app.set("trust proxy", 1);
+
 const allowedOrigins = [
   "https://himalayanfootballclub.onrender.com",
   "http://localhost:5173",
-];
+  process.env.FRONTEND_URL?.replace(/\/$/, ""),
+].filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -56,10 +56,3 @@ const initializeConnection = async () => {
 };
 
 initializeConnection();
-
-
-
-
-
-
-

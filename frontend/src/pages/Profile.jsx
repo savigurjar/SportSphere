@@ -129,14 +129,26 @@ const Profile = () => {
   // Handle image selection
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      setProfileImage(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      // shrink to at most 256px so it fits in a normal JSON request
+      const scale = Math.min(1, 256 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+      setProfileImage(dataUrl);
+      setImagePreview(dataUrl);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      setMessage({ type: "error", text: "That file is not a readable image" });
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
   };
 
   // Submit handler
@@ -145,22 +157,9 @@ const Profile = () => {
     setMessage({ type: "", text: "" });
 
     try {
-      // Create FormData for potential image upload
-      const formData = new FormData();
-      Object.keys(data).forEach(key => {
-        if (key === "address") {
-          formData.append("address", JSON.stringify(data.address));
-        } else {
-          formData.append(key, data[key]);
-        }
-      });
-      if (profileImage) {
-        formData.append("profileImage", profileImage);
-      }
-
-      const res = await axiosClient.put("/user/updateProfile", formData, {
-        withCredentials: true,
-        headers: { "Content-Type": "multipart/form-data" }
+      const res = await axiosClient.put("/user/updateProfile", {
+        ...data,
+        ...(profileImage && { profileImage })
       });
 
       setMessage({

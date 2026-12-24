@@ -103,8 +103,8 @@ const Settings = () => {
   const onChangePasswordSubmit = async (data) => {
     setChangePasswordMessage({ type: "", text: "" });
     try {
-      const res = await axiosClient.post(`/auth/change-password`, {
-        currentPassword: data.currentPassword,
+      const res = await axiosClient.post(`/user/change-password`, {
+        oldPassword: data.currentPassword,
         newPassword: data.newPassword
       });
       setChangePasswordMessage({
