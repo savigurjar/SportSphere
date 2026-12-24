@@ -1,10 +1,9 @@
 import axios from 'axios';
 
 const baseURL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV
+  process.env.NODE_ENV === "development"
     ? "http://localhost:4000"
-    : "https://sportsphere-backend-ksch.onrender.com");
+    : "https://sportsphere-backend-ksch.onrender.com";
 
 const axiosClient = axios.create({
   baseURL,

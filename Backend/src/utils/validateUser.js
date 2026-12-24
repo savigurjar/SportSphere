@@ -4,7 +4,7 @@ const validUser = async(data)=>{
 
      const mandatoryField = ['firstName', 'emailId', 'password'];
 
-    const IsAllowed = mandatoryField.every((k) => typeof data?.[k] === "string");
+    const IsAllowed = mandatoryField.every((k) => Object.keys(data).includes(k));
     if (!IsAllowed) throw new Error("Field missing");
 
     if (data.firstName.length < 3 || data.firstName.length > 20) throw new Error("firstName must be 3–20 characters");

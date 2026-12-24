@@ -1,4 +1,54 @@
-import { lazy, Suspense, useEffect } from 'react'
+// import { useState ,useEffect} from 'react'
+
+// import './App.css'
+// import Home from "./pages/Home";
+// import Login from "./pages/Login";
+// import Signup from "./pages/Signup";
+// import ForgotPassword from "./pages/ForgetPassword";
+// import ResetPassword from "./pages/ResetPassword";
+// import { Routes, Route, Navigate, Link } from "react-router";
+// import { useDispatch, useSelector } from "react-redux";
+// import { checkAuth } from "./features/authSlice";
+
+// function App() {
+//   const dispatch = useDispatch();
+
+//   const { isAuthenticated, loading, user } = useSelector(
+//     (state) => state.auth
+//   );
+
+//   useEffect(() => {
+//     dispatch(checkAuth());
+//   }, [dispatch]);
+
+
+//   return (
+//     <Routes>
+//       {/* HOME */}
+//       <Route
+//         path="/"
+//         element={isAuthenticated ? <Home /> : <Navigate to="/login" />}
+//       />
+
+//       {/* AUTH */}
+//       <Route
+//         path="/login"
+//         element={isAuthenticated ? <Navigate to="/" /> : <Login />}
+//       />
+//       <Route
+//         path="/signup"
+//         element={isAuthenticated ? <Navigate to="/" /> : <Signup />}
+//       />
+
+//         {/* OTHER ROUTES */}
+//       <Route path="/forgot-password" element={<ForgotPassword />} />
+//       <Route path="/reset-password/:token" element={<ResetPassword />} />
+//     </Routes>
+//   )
+// }
+
+// export default App
+import { useEffect } from 'react'
 import { Routes, Route, Navigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { checkAuth } from "./features/authSlice";
@@ -7,26 +57,24 @@ import { checkAuth } from "./features/authSlice";
 import AppLayout from "./components/AppLayout";
 
 // Public pages (बिना login के accessible)
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgetPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 // Protected pages (login के बाद ही accessible)
+import Dashboard from "./pages/Dashboard";
+import Coaches from './pages/Coaches';
+import Schedule from './pages/Schedule';
+import Training from './pages/Training';
+import Facilities from './pages/Facilities';
+import Achievements from './pages/Achievement';
+import AdminPanel from './pages/Admin/AdminPanel';
+import Settings from './pages/Settings';
+import Profile from './pages/Profile';
 
 // Public info pages - अगर ये files नहीं हैं तो temporary बना लें
-// each page is downloaded only when it is first opened
-const Home = lazy(() => import('./pages/Home'));
-const Login = lazy(() => import('./pages/Login'));
-const Signup = lazy(() => import('./pages/Signup'));
-const ForgotPassword = lazy(() => import('./pages/ForgetPassword'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Coaches = lazy(() => import('./pages/Coaches'));
-const Schedule = lazy(() => import('./pages/Schedule'));
-const Training = lazy(() => import('./pages/Training'));
-const Facilities = lazy(() => import('./pages/Facilities'));
-const Achievements = lazy(() => import('./pages/Achievement'));
-const AdminPanel = lazy(() => import('./pages/Admin/AdminPanel'));
-const Settings = lazy(() => import('./pages/Settings'));
-const Profile = lazy(() => import('./pages/Profile'));
-
 const About = () => (
   <div className="min-h-screen bg-black text-white p-8">
     <div className="max-w-7xl mx-auto">
@@ -69,42 +117,148 @@ const FAQ = () => (
 
 function App() {
   const dispatch = useDispatch();
-  const { user, isAuthenticated, checkingAuth } = useSelector((state) => state.auth);
+  const { isAuthenticated, loading } = useSelector((state) => state.auth);
 
   useEffect(() => {
     dispatch(checkAuth());
   }, [dispatch]);
 
-  // wait for the session check, or a refresh would bounce users to /login
-  const spinner = <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
-  if (checkingAuth) return spinner;
+  // if (loading) {
+  //   return (
+  //     <div className="min-h-screen flex items-center justify-center bg-black">
+  //       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#DCE7C6]"></div>
+  //     </div>
+  //   );
+  // }
 
   return (
-    <Suspense fallback={spinner}>
-      <Routes>
-        <Route path="/" element={<AppLayout><Home /></AppLayout>} />
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" /> : <AppLayout><Login /></AppLayout>} />
-        <Route path="/signup" element={isAuthenticated ? <Navigate to="/dashboard" /> : <AppLayout><Signup /></AppLayout>} />
-        <Route path="/forgot-password" element={<AppLayout><ForgotPassword /></AppLayout>} />
-        <Route path="/reset-password/:token" element={<AppLayout><ResetPassword /></AppLayout>} />
-        <Route path="/about" element={<AppLayout><About /></AppLayout>} />
-        <Route path="/facilities" element={<AppLayout><Facilities /></AppLayout>} />
-        <Route path="/contact" element={<AppLayout><Contact /></AppLayout>} />
-        <Route path="/faq" element={<AppLayout><FAQ /></AppLayout>} />
-        <Route path="/dashboard" element={isAuthenticated ? <AppLayout><Dashboard /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/profile" element={isAuthenticated ? <AppLayout><Profile /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/training" element={isAuthenticated ? <AppLayout><Training /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/coaches" element={isAuthenticated ? <AppLayout><Coaches /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/schedule" element={isAuthenticated ? <AppLayout><Schedule /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/achievements" element={isAuthenticated ? <AppLayout><Achievements /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/settings" element={isAuthenticated ? <AppLayout><Settings /></AppLayout> : <Navigate to="/login" />} />
-        <Route path="/admin" element={
-          !isAuthenticated ? <Navigate to="/login" /> :
-          user?.role !== "admin" ? <Navigate to="/dashboard" /> :
-          <AdminPanel />
-        } />
-      </Routes>
-    </Suspense>
+    <Routes>
+      {/* Public Routes - AppLayout के साथ */}
+      <Route path="/" element={
+        <AppLayout>
+          <Home />
+        </AppLayout>
+      } />
+      
+      <Route path="/login" element={
+        isAuthenticated ? 
+        <Navigate to="/dashboard" /> : 
+        <AppLayout>
+          <Login />
+        </AppLayout>
+      } />
+      
+      <Route path="/signup" element={
+        isAuthenticated ? 
+        <Navigate to="/dashboard" /> : 
+        <AppLayout>
+          <Signup />
+        </AppLayout>
+      } />
+      
+      <Route path="/forgot-password" element={
+        <AppLayout>
+          <ForgotPassword />
+        </AppLayout>
+      } />
+      
+      <Route path="/reset-password/:token" element={
+        <AppLayout>
+          <ResetPassword />
+        </AppLayout>
+      } />
+      
+      {/* Other Public Pages */}
+      <Route path="/about" element={
+        <AppLayout>
+          <About />
+        </AppLayout>
+      } />
+      
+      <Route path="/facilities" element={
+        <AppLayout>
+          <Facilities />
+        </AppLayout>
+      } />
+      
+      <Route path="/contact" element={
+        <AppLayout>
+          <Contact />
+        </AppLayout>
+      } />
+      
+      <Route path="/faq" element={
+        <AppLayout>
+          <FAQ />
+        </AppLayout>
+      } />
+
+      {/* Protected Routes */}
+      <Route path="/dashboard" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Dashboard />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/profile" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Profile />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/training" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Training />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/coaches" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Coaches />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/schedule" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Schedule />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/achievements" element={
+        isAuthenticated ? 
+        <AppLayout>
+          <Achievements />
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/settings" element={
+        isAuthenticated ? 
+        <AppLayout>
+         <Settings/>
+        </AppLayout> : 
+        <Navigate to="/login" />
+      } />
+      
+      <Route path="/admin" element={
+        isAuthenticated ? 
+        // <AppLayout>
+         <AdminPanel/>
+        // </AppLayout> 
+        : 
+        <Navigate to="/login" />
+      } />
+    </Routes>
   );
 }
 

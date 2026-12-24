@@ -55,10 +55,7 @@ const userSchema = new Schema({
     profileImage: {
         type: String // image URL
     },
-     passwordChangedAt: {
-        type: Date
-    },
-    resetPasswordToken: {
+     resetPasswordToken: {
         type: String
     },
     resetPasswordExpire: {
